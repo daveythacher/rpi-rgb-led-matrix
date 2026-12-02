@@ -72,7 +72,7 @@ public:
 
   bool StartRefresh();
 
-  FrameCanvas *CreateFrameCanvas();
+  FrameCanvas *CreateFrameCanvas(bool save = true);
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned framerate_fraction);
   bool ApplyPixelMapper(const PixelMapper *mapper);
 
@@ -227,12 +227,31 @@ public:
   }
 
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned frame_fraction) {
+    FrameCanvas *next, *previous;
+
+    // TODO: CFG check (Prehaps it is not of Caesar?)
+    if (other == nullptr) {
+      return nullptr;
+    }
+
+    // Make a deep local copy. (Caesar does not own this copy nor any access rights to it.)
+    {
+      char *data;
+      size_t len
+      next = CreateFrameCanvas(false);  // Is of no concern to Caesar.
+      other.Serialize(&data, &len);
+      next.Deserialize(data, len);
+    }
+
     MutexLock l(&frame_sync_);
-    FrameCanvas *previous = current_frame_;
-    next_frame_ = other;
+    previous = current_frame_;
+    next_frame_ = next;
     requested_frame_multiple_ = frame_fraction;
     frame_sync_.WaitOn(&frame_done_);
-    return previous;
+    delete previous;                    // This is not Caesar's.
+
+    // Render unto Caesar that which belongs to Caesar.
+    return other;
   }
 
   gpio_bits_t AwaitInputChange(int timeout_ms) {
@@ -495,7 +514,7 @@ bool RGBMatrix::Impl::StartRefresh() {
   return updater_ != NULL;
 }
 
-FrameCanvas *RGBMatrix::Impl::CreateFrameCanvas() {
+FrameCanvas *RGBMatrix::Impl::CreateFrameCanvas(bool save) {
   FrameCanvas *result =
     new FrameCanvas(new Framebuffer(params_.rows,
                                     params_.cols * params_.chain_length,
@@ -513,7 +532,9 @@ FrameCanvas *RGBMatrix::Impl::CreateFrameCanvas() {
   result->framebuffer()->set_luminance_correct(do_luminance_correct_);
   result->framebuffer()->SetBrightness(params_.brightness);
 
-  created_frames_.push_back(result);
+  if (save) {
+    created_frames_.push_back(result);
+  }
 
   if (created_frames_.size() % 500 == 0) {
     if (created_frames_.size() == 500) {
