@@ -15,6 +15,7 @@
 
 #include "led-matrix.h"
 
+#include <algorithm>
 #include <assert.h>
 #include <grp.h>
 #include <pwd.h>
@@ -229,9 +230,9 @@ public:
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned frame_fraction) {
     FrameCanvas *next, *previous;
 
-    // TODO: CFG check (Prehaps it is not of Caesar?)
-    if (other == nullptr) {
-      return nullptr;
+    // Prehaps it is not of Caesar?
+    if (std::find(created_frames_.begin(), created_frames_.end(), other) == created_frames_.end())
+      return other;                     // Beware the ides of march.
     }
 
     // Make a deep local copy. (Caesar does not own this copy nor any access rights to it.)
