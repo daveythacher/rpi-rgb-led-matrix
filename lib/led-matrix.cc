@@ -29,6 +29,7 @@
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 #include "gpio.h"
 #include "thread.h"
@@ -94,6 +95,13 @@ public:
   uint64_t RequestOutputs(uint64_t output_bits);
   void OutputGPIO(uint64_t output_bits);
 
+protected:
+  struct VSyncToken {
+    public:
+      FrameCanvas *other;
+      unsigned framerate_fraction;
+  };
+
 private:
   friend class RGBMatrix;
 
@@ -127,9 +135,8 @@ public:
       target_frame_usec_(limit_refresh_hz < 1 ? 0 : 1e6/limit_refresh_hz),
       allow_busy_waiting_(allow_busy_waiting),
       running_(true),
-      current_frame_(initial_frame), next_frame_(NULL),
+      current_frame_(initial_frame),
       requested_frame_multiple_(1) {
-    pthread_cond_init(&frame_done_, NULL);
     pthread_cond_init(&input_change_, NULL);
     switch (pwm_dither_bits) {
     case 0:
@@ -144,6 +151,16 @@ public:
       start_bit_[0] = 0; start_bit_[1] = 1;
       start_bit_[2] = 2; start_bit_[3] = 2;
       break;
+    }
+
+    if (pipe(pipe_fd) < 0) {
+      perror("RGBMatrix::Impl::UpdateThread: pipe, Pipe creation failed.");
+      exit(1);
+    }
+
+    if ((fcntl(pipe_fd[0], F_SETFL, O_NONBLOCK) == -1)) {
+      perror("RGBMatrix::Impl::UpdateThread: fcntl, Failed to create non-blocking pipe.");
+      exit(1);                          // Closes pipe fds
     }
   }
 
@@ -172,18 +189,20 @@ public:
 
       // SwapOnVSync() exchange.
       {
-        MutexLock l(&frame_sync_);
+        VSyncToken msg;
+
         // Do fast equality test first (likely due to frame_count reset).
         if (frame_count == requested_frame_multiple_
             || frame_count % requested_frame_multiple_ == 0) {
           // We reset to avoid frame hick-up every couple of weeks
           // run-time iff requested_frame_multiple_ is not a factor of 2^32.
           frame_count = 0;
-          if (next_frame_ != NULL) {
-            current_frame_ = next_frame_;
-            next_frame_ = NULL;
+
+          if (read(pipe_fd[0], (void *) &msg, sizeof(msg)) != -1) {
+            requested_frame_multiple_ = msg.frame_fraction;
+            delete current_frame_;      // This is not Caesar's.
+            current_frame_ = msg.other;
           }
-          pthread_cond_signal(&frame_done_);
         }
       }
 
@@ -228,7 +247,7 @@ public:
   }
 
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned frame_fraction) {
-    FrameCanvas *next, *previous;
+    FrameCanvas *next;
 
     // Prehaps it is not of Caesar?
     if (std::find(created_frames_.begin(), created_frames_.end(), other) == created_frames_.end())
@@ -244,12 +263,12 @@ public:
       next.Deserialize(data, len);
     }
 
-    MutexLock l(&frame_sync_);
-    previous = current_frame_;
-    next_frame_ = next;
-    requested_frame_multiple_ = frame_fraction;
-    frame_sync_.WaitOn(&frame_done_);
-    delete previous;                    // This is not Caesar's.
+    {
+      VSyncToken msg;
+      msg.other = next;
+      msg.frame_fraction = frame_fraction;
+      write(pipe_fd[1], (void *) &msg, sizeof(msg));
+    }
 
     // Render unto Caesar that which belongs to Caesar.
     return other;
@@ -280,11 +299,10 @@ private:
   pthread_cond_t input_change_;
   gpio_bits_t gpio_inputs_;
 
-  Mutex frame_sync_;
-  pthread_cond_t frame_done_;
   FrameCanvas *current_frame_;
-  FrameCanvas *next_frame_;
   unsigned requested_frame_multiple_;
+
+  int pipe_fd[2];
 };
 
 // Some defaults. See options-initialize.cc for the command line parsing.
