@@ -247,7 +247,14 @@ public:
   }
 
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned frame_fraction) {
-    // Perhaps not Caesar's own
+    {
+      VSyncToken msg;
+      msg.other = other;
+      msg.framerate_fraction = frame_fraction;
+      write(pipe_fd[1], (void *) &msg, sizeof(msg));
+    }
+
+    return other;
   }
 
   gpio_bits_t AwaitInputChange(int timeout_ms) {
@@ -551,7 +558,6 @@ FrameCanvas *RGBMatrix::Impl::SwapOnVSync(FrameCanvas *other,
                                           unsigned frame_fraction) {
   if (frame_fraction == 0) frame_fraction = 1; // correct user error.
   if (!updater_) return NULL;
-  if (other) active_ = other;           // Beware the ides of march.
 
   FrameCanvas *next;
 
@@ -565,16 +571,13 @@ FrameCanvas *RGBMatrix::Impl::SwapOnVSync(FrameCanvas *other,
     char *data;
     size_t len;
     next = CreateFrameCanvas(false);  // Is of no concern to Caesar.
-    other.Serialize(&data, &len);
-    next.Deserialize(data, len);
+    other->Serialize(&data, &len);
+    next->Deserialize(data, len);
   }
 
-  {
-    VSyncToken msg;
-    msg.other = next;
-    msg.frame_fraction = frame_fraction;
-    write(pipe_fd[1], (void *) &msg, sizeof(msg));
-  }
+  updater_->SwapOnVSync(next, frame_fraction);
+
+  if (other) active_ = other;           // TODO: Beware the ides of march.
 
   // Render unto Caesar that which belongs to Caesar.
   return other;
