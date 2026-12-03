@@ -568,7 +568,7 @@ FrameCanvas *RGBMatrix::Impl::SwapOnVSync(FrameCanvas *other,
 
   // Make a deep local copy. (Caesar does not own this copy nor any access rights to it.)
   {
-    char *data;
+    const char *data;
     size_t len;
     next = CreateFrameCanvas(false);  // Is of no concern to Caesar.
     other->Serialize(&data, &len);
