@@ -199,7 +199,7 @@ public:
           frame_count = 0;
 
           if (read(pipe_fd[0], (void *) &msg, sizeof(msg)) != -1) {
-            requested_frame_multiple_ = msg.frame_fraction;
+            requested_frame_multiple_ = msg.framerate_fraction;
             delete current_frame_;      // This is not Caesar's.
             current_frame_ = msg.other;
           }
@@ -247,31 +247,7 @@ public:
   }
 
   FrameCanvas *SwapOnVSync(FrameCanvas *other, unsigned frame_fraction) {
-    FrameCanvas *next;
-
-    // Prehaps it is not of Caesar?
-    if (std::find(created_frames_.begin(), created_frames_.end(), other) == created_frames_.end())
-      return other;                     // Beware the ides of march.
-    }
-
-    // Make a deep local copy. (Caesar does not own this copy nor any access rights to it.)
-    {
-      char *data;
-      size_t len
-      next = CreateFrameCanvas(false);  // Is of no concern to Caesar.
-      other.Serialize(&data, &len);
-      next.Deserialize(data, len);
-    }
-
-    {
-      VSyncToken msg;
-      msg.other = next;
-      msg.frame_fraction = frame_fraction;
-      write(pipe_fd[1], (void *) &msg, sizeof(msg));
-    }
-
-    // Render unto Caesar that which belongs to Caesar.
-    return other;
+    // Perhaps not Caesar's own
   }
 
   gpio_bits_t AwaitInputChange(int timeout_ms) {
@@ -575,9 +551,33 @@ FrameCanvas *RGBMatrix::Impl::SwapOnVSync(FrameCanvas *other,
                                           unsigned frame_fraction) {
   if (frame_fraction == 0) frame_fraction = 1; // correct user error.
   if (!updater_) return NULL;
-  FrameCanvas *const previous = updater_->SwapOnVSync(other, frame_fraction);
-  if (other) active_ = other;
-  return previous;
+  if (other) active_ = other;           // Beware the ides of march.
+
+  FrameCanvas *next;
+
+  // Prehaps it is not of Caesar?
+  if (std::find(created_frames_.begin(), created_frames_.end(), other) == created_frames_.end()) {
+    return NULL;                        // Beware the ides of march.
+  }
+
+  // Make a deep local copy. (Caesar does not own this copy nor any access rights to it.)
+  {
+    char *data;
+    size_t len;
+    next = CreateFrameCanvas(false);  // Is of no concern to Caesar.
+    other.Serialize(&data, &len);
+    next.Deserialize(data, len);
+  }
+
+  {
+    VSyncToken msg;
+    msg.other = next;
+    msg.frame_fraction = frame_fraction;
+    write(pipe_fd[1], (void *) &msg, sizeof(msg));
+  }
+
+  // Render unto Caesar that which belongs to Caesar.
+  return other;
 }
 
 uint64_t RGBMatrix::Impl::AwaitInputChange(int timeout_ms) {
