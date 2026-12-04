@@ -35,6 +35,7 @@
 #include "thread.h"
 #include "framebuffer-internal.h"
 #include "multiplex-mappers-internal.h"
+#include "ring.h"
 
 // Leave this in here for a while. Setting things from old defines.
 #if defined(ADAFRUIT_RGBMATRIX_HAT)
@@ -95,13 +96,6 @@ public:
   uint64_t RequestOutputs(uint64_t output_bits);
   void OutputGPIO(uint64_t output_bits);
 
-protected:
-  struct VSyncToken {
-    public:
-      FrameCanvas *other;
-      unsigned framerate_fraction;
-  };
-
 private:
   friend class RGBMatrix;
 
@@ -153,15 +147,7 @@ public:
       break;
     }
 
-    if (pipe(pipe_fd) < 0) {
-      perror("RGBMatrix::Impl::UpdateThread: pipe, Pipe creation failed.");
-      exit(1);
-    }
-
-    if ((fcntl(pipe_fd[0], F_SETFL, O_NONBLOCK) == -1)) {
-      perror("RGBMatrix::Impl::UpdateThread: fcntl, Failed to create non-blocking pipe.");
-      exit(1);                          // Closes pipe fds
-    }
+    ring = new Ring<VSyncToken>();
   }
 
   void Stop() {
@@ -198,7 +184,7 @@ public:
           // run-time iff requested_frame_multiple_ is not a factor of 2^32.
           frame_count = 0;
 
-          if (read(pipe_fd[0], (void *) &msg, sizeof(msg)) != -1) {
+          if (ring->pop(&msg)) {
             requested_frame_multiple_ = msg.framerate_fraction;
             delete current_frame_;      // This is not Caesar's.
             current_frame_ = msg.other;
@@ -251,7 +237,7 @@ public:
       VSyncToken msg;
       msg.other = other;
       msg.framerate_fraction = frame_fraction;
-      write(pipe_fd[1], (void *) &msg, sizeof(msg));
+      ring->push_blocking(&msg);
     }
 
     return other;
@@ -284,8 +270,7 @@ private:
 
   FrameCanvas *current_frame_;
   unsigned requested_frame_multiple_;
-
-  int pipe_fd[2];
+  Ring<VSyncToken> *ring;
 };
 
 // Some defaults. See options-initialize.cc for the command line parsing.

@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <chrono>
 
 using std::min;
 using std::max;
@@ -290,6 +291,7 @@ public:
   void Run() override {
     const int screen_height = offscreen_->height();
     const int screen_width = offscreen_->width();
+    auto millis = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
     while (!interrupt_received) {
       {
         MutexLock l(&mutex_new_image_);
@@ -317,7 +319,15 @@ public:
         // No scrolling. We don't need the image anymore.
         current_image_.Delete();
       } else {
-        usleep(scroll_ms_ * 1000);
+        //usleep(scroll_ms_ * 1000);
+        auto sleep_val = millis - std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+        sleep_val = scroll_ms_ - sleep_val;
+        sleep_val /= 2;
+        if (sleep_val > 0 and sleep_val < scroll_ms_)
+          usleep(scroll_ms_ * 1000);
+        while ((millis + scroll_ms_) > std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count()) {
+          // Do nothing
+        }
       }
     }
   }
