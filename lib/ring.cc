@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include "ring.h"
 
 namespace rgb_matrix {
@@ -15,34 +16,34 @@ namespace rgb_matrix {
             ptr->next = head;
             read = head;
             write = head;
-            // TODO: Flush pipeline
+            __sync_synchronize();
     }
 
     template <typename T> void Ring<T>::pop_blocking(T *value) {
             MutexLock l(&rlock);
 
             while (!read->owned) {
-                //sleep(1);
+                sleep(0);
             }
 
             *value = read->payload;
             read->owned = false;			// TODO: Force atomic update (byte write)
             read = read->next;
-            // TODO: Flush pipeline (owned proceeds lock)
+            __sync_synchronize();
     }
 
     template <typename T> void Ring<T>::push_blocking(T *value) {
             MutexLock l(&wlock);
 
             while (write->owned) {
-                //sleep(1);
+                sleep(0);
             }
 
             write->payload = *value;
-            // TODO: Flush pipeline (payload proceeds owned)
+            __sync_synchronize();
             write->owned = true;			// TODO: Force atomic update (byte write)
             write = write->next;
-            // TODO: Flush pipeline (owned proceeds lock)
+            __sync_synchronize();
     }
 
     template <typename T> bool Ring<T>::pop(T *value) {
@@ -52,7 +53,7 @@ namespace rgb_matrix {
                     *value = read->payload;
                     read->owned = false;		// TODO: Force atomic update (byte write)
                     read = read->next;
-                    // TODO: Flush pipeline (owned proceeds lock)
+                    __sync_synchronize();
                     return true;
             }
             else {
@@ -65,10 +66,10 @@ namespace rgb_matrix {
 
             if (!write->owned) {
                     write->payload = *value;
-                    // TODO: Flush pipeline (payload proceeds owned)
+                    __sync_synchronize();
                     write->owned = true;		// TODO: Force atomic update (byte write)
                     write = write->next;
-                    // TODO: Flush pipeline (owned proceeds lock)
+                    __sync_synchronize();
                     return true;
             }
             else {
