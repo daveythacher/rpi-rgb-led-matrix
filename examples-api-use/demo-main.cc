@@ -291,8 +291,8 @@ public:
   void Run() override {
     const int screen_height = offscreen_->height();
     const int screen_width = offscreen_->width();
-    auto millis = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
     while (!interrupt_received) {
+      auto millis = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
       {
         MutexLock l(&mutex_new_image_);
         if (new_image_.IsValid()) {
@@ -322,7 +322,7 @@ public:
         //usleep(scroll_ms_ * 1000);
         auto sleep_val = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count() - millis;
         sleep_val = (scroll_ms_ - sleep_val) / 2;
-        if (sleep_val > 0)
+        if (sleep_val > 0 && sleep_val < scroll_ms_)
           usleep(sleep_val * 1000);
         while ((millis + scroll_ms_) > std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count()) {
           // Do nothing
