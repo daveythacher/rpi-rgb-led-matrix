@@ -320,7 +320,7 @@ public:
         current_image_.Delete();
       } else {
         //usleep(scroll_ms_ * 1000);
-        auto sleep_val = millis - std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+        auto sleep_val = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count() - millis;
         sleep_val = scroll_ms_ - sleep_val;
         sleep_val /= 2;
         if (sleep_val > 0 and sleep_val < scroll_ms_)
