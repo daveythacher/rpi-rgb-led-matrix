@@ -1,20 +1,15 @@
 Controlling RGB LED display with Raspberry Pi GPIO
 ==================================================
 
-A library to control commonly available 64x64, 32x32 or 16x32 RGB LED panels
-with the Raspberry Pi. Can support PWM up to 11Bit per channel, providing
-true 24bpp color with CIE1931 profile.
+A library to control commonly available 16x32 RGB LED panels with the 
+Raspberry Pi. Can support PWM up to 4-Bit per channel, providing 12bpp color.
 
-Supports 3 chains with many panels each on a regular Pi.
-On a Raspberry Pi 2 or 3, you can easily chain 12 panels in that chain
-(so 36 panels total), but you can theoretically stretch that to up
-to 96-ish panels (32 chain length) and still reach
-around 100Hz refresh rate with full 24Bit color (theoretical - never tested
-this; there might likely be timing problems with the panels that will creep
-up then).
+Supports 3 chains on a regular Pi.
+On a Raspberry Pi 2 or 3, you can easily still reach around 100Hz refresh rate
+with 12-Bit color.
 
-With fewer colors or so-called 'outdoor panels' you can control even more,
-faster.
+11-bits per channel is only available on mono-color outdoor panels. Many panels
+are limited to 240Hz, however some capable of more.
 
 The LED-matrix library is (c) Henner Zeller <h.zeller@acm.org>, licensed with
 [GNU General Public License Version 2.0 (or any later version)](http://www.gnu.org/licenses/gpl-2.0.txt)
@@ -24,14 +19,6 @@ that they have the freedom to adapt and improve).
 Yes, you are also allowed to use
 this code under the [GNU General Public License Version 3.0](http://www.gnu.org/licenses/gpl-3.0.txt) 
 which allows linking with Apache 2.0 code and LGPL-3.0 code.
-
-## Discourse discussion group
-
-**If you'd like help, please do not file a bug, use the discussion board instead:**
-https://rpi-rgb-led-matrix.discourse.group/  (obviously please read this whole page first).
-If you file a bug asking for personal help instead of using the discourse group, please
-state in your bug that you have read this entire page and that you're indeed filing a bug
-or request for improvement. Otherwise, please use the discourse group.
 
 Overview
 --------
@@ -49,12 +36,14 @@ you want to get started programming your own utils.
 
 Panels supported
 ----------------
-This library does not support PWM panels (which actually are better, but need 
-a completely different driver).\
-It should support most other panels with direct addressing (3 to 5 address lines,
-ABC for 8x2=16 lines, ABCD for 16x2=32 lines, and ABCDE for 32x2=64 lines). 
-It also supports panels using shift registers for line addressing, also called ABC 
-panels up to 64 lines.\
+This library does not support PWM panels (ideal in outdoor and mono-color configurations,
+but usually not implemented ideally for this code base). Commonly sourced panels
+are tricky to work with and come with several limitations as it pertains to this effort.
+
+This library should support most other panels with direct addressing (3 address lines,
+ABC for 8x2=16 lines). It also supports panels using shift registers for line addressing,
+also called ABC.)
+
 However some amount of panels have uncommon pixel layouts, especially the brighter
 panels and may require special pixel mappers (some are called zigzag or zagzig, see
 https://rpi-rgb-led-matrix.discourse.group/t/p10rgb-3535-4s-zaggiz-1-4scan-abc-p10-panels-and-https-github-com-2dom-pxmatrix/921 )
@@ -63,8 +52,12 @@ Until this wiki has its own confirmed list of working panels, you can refer to
 this list: https://github.com/board707/DMD_STM32/wiki/Led_drivers and assume
 that all supported panels there should work with this library, or could work
 with minimal work to create a pixel mapper.  
+
 Please do refer to --led-multiplexing=<0..17> mentioned below and try all values.
 
+Theory as a library
+------------------------------
+This library is not exactly standard.
 
 Raspberry Pi up to 4 supported
 ------------------------------
@@ -836,10 +829,10 @@ computer - there might be changes in the overall brigthness when this affects
 the referesh rate.
 
 If you have a loaded system and one of the newer Pis with 4 cores, you can
-reserve one core just for the refresh of the display. Add:
+reserve one core just for the operating system and user space applications. Add:
 
 ```
-isolcpus=3
+isolcpus=1,2,3
 ```
 
 to the end of the line in `/boot/cmdline.txt` (pre-bookworm) or
@@ -847,6 +840,12 @@ to the end of the line in `/boot/cmdline.txt` (pre-bookworm) or
 line as the existing arguments -- no newline. This will use the last core
 only to refresh the display then, but it also means, that no other process can
 utilize it then. Still, I'd typically recommend it.
+
+Run the library on reserved cores 2 and 3 on multicore Pis. This allows for better
+performance without significant disruption. Add:
+```
+taskset -c 2 ./app
+```
 
 Limitations
 -----------
