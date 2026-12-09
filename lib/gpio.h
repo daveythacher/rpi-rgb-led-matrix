@@ -79,9 +79,7 @@ public:
 
 private:
   inline void delay() const {
-    if (slowdown_ == -1) {
-        __sync_synchronize();
-    }
+    __sync_synchronize();
   }
 
   inline gpio_bits_t ReadRegisters() const {
