@@ -344,6 +344,8 @@ Use the following settings on 16x32 panels:
 
 Panels are limited in refresh which is handled by nanoseconds. Blue LEDs are usually limited in grayscale which is handled by PWM bits. System tolerance prefers a 100Hz cooperative cap, which is handled by a refresh limit.
 
+somechris added cooperative logic associated with limit refresh. I will likely end up recommending the sleep version for the single core on the default 250_Hz Linux Kernel.
+
 #### Panel Arrangement
 
 ```
