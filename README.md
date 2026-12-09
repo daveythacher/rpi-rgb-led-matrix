@@ -346,6 +346,8 @@ Panels are limited in refresh which is handled by nanoseconds. Blue LEDs are usu
 
 somechris added cooperative logic associated with limit refresh. I will likely end up recommending the sleep version for the single core on the default 250_Hz Linux Kernel.
 
+Do not multiplex LEDs for any kind of display in public ever!
+
 #### Panel Arrangement
 
 ```
