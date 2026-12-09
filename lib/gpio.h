@@ -20,12 +20,6 @@
 
 #include <vector>
 
-#if __ARM_ARCH >= 7
-#define LED_MATRIX_ALLOW_BARRIER_DELAY 1
-#else
-#define LED_MATRIX_ALLOW_BARRIER_DELAY 0
-#endif
-
 // Putting this in our namespace to not collide with other things called like
 // this.
 namespace rgb_matrix {
@@ -51,24 +45,30 @@ public:
 
   // Set the bits that are '1' in the output. Leave the rest untouched.
   inline void SetBits(gpio_bits_t value) {
+    int temp = (slowdown_ > 0) ? slowdown_ + 1 : 1;
     if (!value) return;
-    WriteSetBits(value);
-    delay();
+    for (int i = 0; i < temp; ++i) {
+      WriteSetBits(value);
+      delay();
+    }
   }
 
   // Clear the bits that are '1' in the output. Leave the rest untouched.
   inline void ClearBits(gpio_bits_t value) {
+    int temp = (slowdown_ > 0) ? slowdown_ + 1 : 1;
     if (!value) return;
-    WriteClrBits(value);
-    delay();
+    for (int i = 0; i < temp; ++i) {
+      WriteClrBits(value);
+      delay();
+    }
   }
 
   // Write all the bits of "value" mentioned in "mask". Leave the rest untouched.
   inline void WriteMaskedBits(gpio_bits_t value, gpio_bits_t mask) {
     // Writing a word is two operations. The IO is actually pretty slow, so
     // this should probably  be unnoticable.
-    WriteClrBits(~value & mask);
-    WriteSetBits(value & mask);
+    ClrBits(~value & mask);
+    SetBits(value & mask);
     delay();
   }
 
@@ -79,14 +79,8 @@ public:
 
 private:
   inline void delay() const {
-#if LED_MATRIX_ALLOW_BARRIER_DELAY
     if (slowdown_ == -1) {
-        asm volatile("dsb\tst");
-        return;
-    }
-#endif
-    for (int n = 0; n < slowdown_; n++) {
-      *gpio_clr_bits_low_ = 0;
+        __sync_synchronize();
     }
   }
 
