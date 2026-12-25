@@ -17,6 +17,7 @@
 #define RPI_THREAD_H
 
 #include <stdint.h>
+#include<unistd.h>
 #include <pthread.h>
 
 namespace rgb_matrix {
@@ -62,7 +63,7 @@ public:
   ~Mutex() { pthread_mutex_destroy(&mutex_); }
   void Lock() { 
     while (pthread_mutex_trylock(&mutex_)) {
-      sleep(0);
+      sleep(0);  // Yield the tick
     }
   }
   void Unlock() { pthread_mutex_unlock(&mutex_); }
